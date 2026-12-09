@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09090b">
+<title>Sénflow — Commandes</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { darkMode: 'class', theme: { extend: { colors: { acc: '#e11d48', neutral: { 900: '#18181b', 950: '#09090b' } } } } };
+</script>
+<style>
+  html, body { background:#09090b; -webkit-tap-highlight-color: transparent; }
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding-bottom: env(safe-area-inset-bottom); }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-10px)} 75%{transform:translateX(10px)} }
+  .sheet { animation: up .22s ease-out; }
+  @keyframes up { from { transform: translateY(40px); opacity:0 } to { transform:none; opacity:1 } }
+  input, select { font-size: 16px; } /* évite le zoom auto sur iPhone */
+  details > summary { list-style: none; } details > summary::-webkit-details-marker { display:none; }
+  ::-webkit-scrollbar { display:none; }
+  #print-sheet { display:none; }
+  @media print {
+    #app, #lock, #modal { display:none !important; }
+    html, body { background:#fff !important; }
+    #print-sheet { display:block !important; color:#000; font-family: Arial, Helvetica, sans-serif; padding:24px; }
+    #print-sheet h1 { font-size:22px; margin:0 0 4px; }
+    #print-sheet p { margin:0 0 16px; color:#444; font-size:13px; }
+    #print-sheet table { width:100%; border-collapse:collapse; font-size:15px; }
+    #print-sheet th, #print-sheet td { border:1px solid #999; padding:8px 10px; text-align:left; }
+    #print-sheet th { background:#eee; }
+    #print-sheet td.q { font-weight:bold; text-align:center; width:70px; }
+    #print-sheet tfoot td { font-weight:bold; background:#f5f5f5; }
+  }
+</style>
+</head>
+<body class="text-neutral-100 min-h-screen">
+
+<!-- ============ ÉCRAN DE VERROUILLAGE ============ -->
+<div id="lock" class="fixed inset-0 z-50 bg-neutral-950 flex flex-col items-center justify-center px-6" style="background:radial-gradient(ellipse at 50% -10%,rgba(225,29,72,.35),transparent 55%),repeating-linear-gradient(135deg,rgba(255,255,255,.025) 0 1px,transparent 1px 14px),#09090b">
+  <div class="text-4xl font-black tracking-tight text-white">SÉN<span class="text-acc">FLOW</span></div>
+  <div class="h-1 w-16 bg-acc rounded-full mt-2"></div>
+  <p class="text-neutral-300 text-sm mt-3 mb-8">Entre ton code PIN</p>
+  <div id="dots" class="flex gap-4 mb-10"></div>
+  <div class="grid grid-cols-3 gap-4 w-full max-w-[260px]">
+    <script>
+      document.write([1,2,3,4,5,6,7,8,9].map(n=>`<button onclick="pinKey('${n}')" class="h-16 rounded-2xl bg-neutral-900 border border-neutral-700 active:bg-acc active:border-acc text-2xl font-semibold">${n}</button>`).join(''));
+    </script>
+    <span></span>
+    <button onclick="pinKey('0')" class="h-16 rounded-2xl bg-neutral-900 border border-neutral-700 active:bg-acc active:border-acc text-2xl font-semibold">0</button>
+    <button onclick="pinKey('<')" class="h-16 rounded-2xl bg-neutral-900 border border-neutral-700 active:bg-acc active:border-acc text-xl text-neutral-400">⌫</button>
+  </div>
+</div>
+
+<!-- ============ APPLICATION ============ -->
+<div id="app" class="hidden max-w-2xl mx-auto pb-28">
+
+  <!-- En-tête -->
+  <header class="sticky top-0 z-30 bg-neutral-950/95 backdrop-blur border-b-2 border-acc px-4 pt-3 pb-3">
+    <div class="flex items-center justify-between">
+      <div class="text-xl font-black tracking-tight text-white">SÉN<span class="text-acc">FLOW</span></div>
+      <div class="flex items-center gap-2">
+        <span id="sync" class="text-[11px] px-2 py-1 rounded-full bg-neutral-900 text-neutral-400">…</span>
+        <button onclick="lockApp()" class="h-8 w-8 rounded-full bg-neutral-900 text-sm" title="Verrouiller">🔒</button>
+      </div>
+    </div>
+    <!-- Onglets principaux -->
+    <div class="grid grid-cols-2 gap-2 mt-3">
+      <button id="tab-stock" onclick="setTab('stock')" class="py-3 rounded-xl font-bold text-sm"></button>
+      <button id="tab-pre" onclick="setTab('pre')" class="py-3 rounded-xl font-bold text-sm"></button>
+    </div>
+  </header>
+
+  <main class="px-4 pt-4 space-y-4">
+
+    <!-- Résumé de production -->
+    <section class="rounded-2xl border border-acc/40 border-l-4 border-l-acc bg-neutral-900">
+      <details open>
+        <summary class="flex items-center justify-between px-4 py-3 cursor-pointer">
+          <div>
+            <div class="text-[11px] uppercase tracking-widest text-acc font-bold">À produire</div>
+            <div id="sum-title" class="text-sm text-neutral-300"></div>
+          </div>
+          <div id="sum-total" class="text-3xl font-black text-white"></div>
+        </summary>
+        <div id="sum-list" class="px-4 pb-4 space-y-1.5"></div>
+      </details>
+      <div class="flex gap-2 px-4 pb-4">
+        <button onclick="printProduction()" class="flex-1 py-2.5 rounded-xl bg-neutral-800 active:bg-neutral-700 text-xs font-semibold">🖨️ Fiche atelier (PDF)</button>
+        <button onclick="exportCSV()" class="flex-1 py-2.5 rounded-xl bg-neutral-800 active:bg-neutral-700 text-xs font-semibold">⬇️ Export CSV</button>
+      </div>
+    </section>
+
+    <!-- Recherche + filtres -->
+    <section class="space-y-3">
+      <input id="search" oninput="onSearch(this.value)" type="search" placeholder="🔍 Rechercher un client…"
+        class="w-full rounded-xl bg-neutral-900 border border-neutral-800 px-4 py-3 outline-none focus:border-acc placeholder-neutral-500">
+      <div id="filters" class="flex gap-2 overflow-x-auto"></div>
+    </section>
+
+    <!-- Liste -->
+    <section id="list" class="space-y-3"></section>
+  </main>
+
+  <!-- Bouton d'ajout -->
+  <button onclick="openForm()" class="fixed right-4 z-40 h-14 px-5 rounded-full bg-acc hover:bg-red-600 text-white font-black shadow-lg shadow-acc/40 active:scale-95 transition"
+    style="bottom: calc(env(safe-area-inset-bottom) + 1rem)">＋ Ajouter</button>
+</div>
+
+<!-- ============ FORMULAIRE (bottom sheet) ============ -->
+<div id="modal" class="hidden fixed inset-0 z-50 bg-black/70 items-end sm:items-center justify-center" onclick="if(event.target===this)closeForm()">
+  <form id="form" onsubmit="saveForm(event)" class="sheet w-full max-w-lg bg-neutral-950 border border-neutral-800 border-t-2 border-t-acc rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5 space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 id="form-title" class="text-lg font-black">Nouvelle commande</h2>
+      <button type="button" onclick="closeForm()" class="h-8 w-8 rounded-full bg-neutral-900">✕</button>
+    </div>
+
+    <input type="hidden" id="f-id">
+    <input type="hidden" id="f-type" value="commande">
+    <input type="hidden" id="f-pay" value="non_paye">
+
+    <div>
+      <label class="lbl">Type</label>
+      <div class="grid grid-cols-2 gap-2" id="g-type"></div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div class="col-span-2 sm:col-span-1">
+        <label class="lbl">Nom du client *</label>
+        <input id="f-name" required class="inp" placeholder="Ex : Moussa Diop">
+      </div>
+      <div class="col-span-2 sm:col-span-1">
+        <label class="lbl">WhatsApp (optionnel)</label>
+        <input id="f-wa" type="tel" inputmode="tel" class="inp" placeholder="77 123 45 67">
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="lbl">Article *</label>
+        <input id="f-article" required list="dl-articles" class="inp" placeholder="Hoodie">
+        <datalist id="dl-articles"><option>Hoodie<option>T-shirt<option>Jean<option>Bonnet<option>Casquette<option>Veste<option>Short</datalist>
+      </div>
+      <div>
+        <label class="lbl">Taille *</label>
+        <select id="f-size" required class="inp"></select>
+      </div>
+      <div>
+        <label class="lbl">Couleur *</label>
+        <input id="f-color" required list="dl-colors" class="inp" placeholder="Noir">
+        <datalist id="dl-colors"><option>Noir<option>Blanc<option>Gris<option>Beige<option>Bleu<option>Vert<option>Rouge<option>Marron</datalist>
+      </div>
+      <div>
+        <label class="lbl">Quantité *</label>
+        <input id="f-qty" type="number" min="1" step="1" required inputmode="numeric" class="inp" value="1">
+      </div>
+    </div>
+
+    <div>
+      <label class="lbl">Prix total (FCFA) *</label>
+      <input id="f-price" type="number" min="0" step="500" required inputmode="numeric" class="inp" placeholder="25000">
+    </div>
+
+    <div>
+      <label class="lbl">Paiement</label>
+      <div class="grid grid-cols-3 gap-2" id="g-pay"></div>
+    </div>
+
+    <button class="w-full py-4 rounded-xl bg-acc hover:bg-red-600 text-white font-black text-base active:scale-[.98] transition">Enregistrer</button>
+  </form>
+</div>
+
+<div id="print-sheet"></div>
+
+<style>
+  .lbl { display:block; font-size:12px; color:#a3a3a3; margin-bottom:4px; }
+  .inp { width:100%; background:#18181b; border:1px solid #3f3f46; border-radius:12px; padding:12px 14px; outline:none; color:#f5f5f5; }
+  .inp:focus { border-color:#e11d48; }
+</style>
+
+<script>
+/* =====================================================================
+   ⚙️  CONFIGURATION
+   ===================================================================== */
+
+/* 🔐 Code PIN (4 chiffres). CHANGE-LE avant de partager l'app avec ton associé. */
+const APP_PIN = "0105";
+
+/* 🔥 FIREBASE — Colle ici ta configuration.
+   1. Va sur https://console.firebase.google.com → "Ajouter un projet"
+   2. Crée une base "Firestore Database" (mode production, région la plus proche)
+   3. Paramètres du projet (⚙️) → "Vos applications" → icône Web </> → copie l'objet firebaseConfig
+   4. Remplace les valeurs "COLLE_..." ci-dessous.
+   Tant que ce n'est pas rempli, l'app fonctionne en mode local (localStorage, sur cet appareil uniquement). */
+const firebaseConfig = {
+  apiKey:            "COLLE_TA_API_KEY",
+  authDomain:        "COLLE_TON_PROJECT_ID.firebaseapp.com",
+  projectId:         "COLLE_TON_PROJECT_ID",
+  storageBucket:     "COLLE_TON_PROJECT_ID.appspot.com",
+  messagingSenderId: "COLLE_TON_SENDER_ID",
+  appId:             "COLLE_TON_APP_ID"
+};
+const FIRESTORE_COLLECTION = "senflow_orders";
+
+/* ===================================================================== */
+
+const SIZES = ["XS","S","M","L","XL","XXL"];
+const STATUSES = [
+  { id:"en_attente",    label:"En attente",    cls:"bg-zinc-500/15 text-zinc-200 border-zinc-500/40" },
+  { id:"en_production", label:"En production", cls:"bg-red-500/15 text-red-300 border-red-500/50" },
+  { id:"livre",         label:"Livré",         cls:"bg-white/10 text-white border-white/30" }
+];
+const PAYS = [
+  { id:"paye",     label:"Payé",     cls:"bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
+  { id:"acompte",  label:"Acompte",  cls:"bg-amber-500/15 text-amber-300 border-amber-500/30" },
+  { id:"non_paye", label:"Non payé", cls:"bg-red-500/15 text-red-300 border-red-500/30" }
+];
+const TYPES = [
+  { id:"commande",    label:"📦 Commande" },
+  { id:"precommande", label:"⏳ Précommande" }
+];
+
+/* ---------- Utilitaires ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fcfa = n => (Number(n)||0).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g," ") + " FCFA";
+const cap = s => s.trim().toLowerCase().replace(/(^|[\s-])\S/g, m => m.toUpperCase());
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const byId = (arr,id) => arr.find(x => x.id === id) || arr[0];
+
+/* ---------- État ---------- */
+let orders = [];
+let tab = "stock";            // "stock" | "pre"
+let statusFilter = "all";
+let search = "";
+let store = null;             // couche de données (Firebase ou local)
+let lastRows = [], lastTotal = 0;   // dernier résumé de production calculé (pour l'impression)
+
+/* =====================================================================
+   🔐 Verrouillage PIN
+   ===================================================================== */
+let pin = "";
+function drawDots() {
+  $("dots").innerHTML = [0,1,2,3].map(i =>
+    `<span class="h-4 w-4 rounded-full border-2 ${i < pin.length ? "bg-acc border-acc" : "border-white/60"}"></span>`).join("");
+}
+function pinKey(k) {
+  if (k === "<") pin = pin.slice(0,-1);
+  else if (pin.length < 4) pin += k;
+  drawDots();
+  if (pin.length === 4) {
+    setTimeout(() => {
+      if (pin === APP_PIN) { sessionStorage.setItem("senflow_ok","1"); unlock(); }
+      else { $("dots").classList.add("shake"); setTimeout(()=>$("dots").classList.remove("shake"),400); pin=""; drawDots(); }
+    }, 120);
+  }
+}
+document.addEventListener("keydown", e => {
+  if ($("lock").classList.contains("hidden")) return;
+  if (/^\d$/.test(e.key)) pinKey(e.key); else if (e.key === "Backspace") pinKey("<");
+});
+function unlock() { $("lock").classList.add("hidden"); $("app").classList.remove("hidden"); if (!store) initStore(); }
+function lockApp() { sessionStorage.removeItem("senflow_ok"); pin=""; drawDots(); $("app").classList.add("hidden"); $("lock").classList.remove("hidden"); }
+
+/* =====================================================================
+   💾 Couche de données : Firebase Firestore (temps réel) ou localStorage
+   ===================================================================== */
+const LS_KEY = "senflow_orders_v1";
+
+function createLocalStore() {
+  const read = () => { try { return JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch { return []; } };
+  const write = list => localStorage.setItem(LS_KEY, JSON.stringify(list));
+  return {
+    mode: "local",
+    subscribe(cb) {
+      cb(read());
+      window.addEventListener("storage", e => { if (e.key === LS_KEY) cb(read()); }); // autres onglets
+    },
+    async save(o)   { const l = read(); const i = l.findIndex(x => x.id === o.id); i >= 0 ? l[i] = o : l.push(o); write(l); cb2(l); },
+    async remove(id){ const l = read().filter(x => x.id !== id); write(l); cb2(l); }
+  };
+}
+let cb2 = () => {};   // rappel local interne
+
+async function createFirebaseStore() {
+  const base = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const { initializeApp } = await import(base + "firebase-app.js");
+  const fs = await import(base + "firebase-firestore.js");
+  const app = initializeApp(firebaseConfig);
+  const db = fs.getFirestore(app);
+  const col = fs.collection(db, FIRESTORE_COLLECTION);
+  return {
+    mode: "firebase",
+    subscribe(cb, onError) {
+      fs.onSnapshot(col, snap => cb(snap.docs.map(d => ({ ...d.data(), id: d.id }))), onError);
+    },
+    async save(o)    { const { id, ...data } = o; await fs.setDoc(fs.doc(db, FIRESTORE_COLLECTION, id), data); },
+    async remove(id) { await fs.deleteDoc(fs.doc(db, FIRESTORE_COLLECTION, id)); }
+  };
+}
+
+const firebaseReady = () => !/COLLE_/.test(firebaseConfig.apiKey + firebaseConfig.projectId);
+
+function setSync(text, color) {
+  const el = $("sync"); el.textContent = text;
+  el.className = "text-[11px] px-2 py-1 rounded-full " + color;
+}
+
+async function initStore() {
+  const onData = list => { orders = list; renderAll(); };
+  if (firebaseReady()) {
+    try {
+      store = await createFirebaseStore();
+      store.subscribe(onData, err => { console.error(err); setSync("⚠ Erreur Firebase","bg-red-500/15 text-red-300"); });
+      setSync("● Temps réel","bg-emerald-500/15 text-emerald-300");
+      return;
+    } catch (e) {
+      console.error("Firebase indisponible, bascule en local :", e);
+    }
+  }
+  store = createLocalStore();
+  cb2 = onData;
+  store.subscribe(onData);
+  setSync("Mode local","bg-amber-500/15 text-amber-300");
+}
+
+/* =====================================================================
+   🎨 Rendu
+   ===================================================================== */
+const curType = () => tab === "stock" ? "commande" : "precommande";
+
+function setTab(t) { tab = t; statusFilter = "all"; renderAll(); window.scrollTo({top:0}); }
+function onSearch(v) { search = v.trim().toLowerCase(); renderList(); }
+function setFilter(f) { statusFilter = f; renderFilters(); renderList(); }
+
+function renderAll() { renderTabs(); renderSummary(); renderFilters(); renderList(); }
+
+function renderTabs() {
+  const n = t => orders.filter(o => o.type === t && o.status !== "livre").length;
+  const on = "bg-acc text-white border border-acc", off = "bg-neutral-900 text-neutral-300 border border-neutral-800";
+  $("tab-stock").className = "py-3 rounded-xl font-bold text-sm " + (tab==="stock" ? on : off);
+  $("tab-pre").className   = "py-3 rounded-xl font-bold text-sm " + (tab==="pre"   ? on : off);
+  $("tab-stock").innerHTML = `📦 Commandes en stock <span class="opacity-70">(${n("commande")})</span>`;
+  $("tab-pre").innerHTML   = `⏳ Précommandes <span class="opacity-70">(${n("precommande")})</span>`;
+}
+
+/* Résumé de production : pièces non livrées, regroupées par article + couleur + taille */
+function renderSummary() {
+  const todo = orders.filter(o => o.type === curType() && o.status !== "livre");
+  const map = {};
+  todo.forEach(o => {
+    const k = [o.article, o.color, o.size].map(s => String(s).toLowerCase()).join("|");
+    (map[k] ||= { article:o.article, color:o.color, size:o.size, qty:0 }).qty += Number(o.qty)||0;
+  });
+  const rows = Object.values(map).sort((a,b) =>
+    a.article.localeCompare(b.article,"fr") || a.color.localeCompare(b.color,"fr") || SIZES.indexOf(a.size) - SIZES.indexOf(b.size));
+  const total = rows.reduce((s,r) => s + r.qty, 0);
+  lastRows = rows; lastTotal = total;
+
+  $("sum-title").textContent = tab === "stock" ? "Commandes en stock (hors livrées)" : "Précommandes (hors livrées)";
+  $("sum-total").textContent = total + " pcs";
+
+  if (!rows.length) { $("sum-list").innerHTML = `<p class="text-sm text-neutral-500">Rien à produire pour le moment.</p>`; return; }
+
+  // Sous-totaux par article
+  const perArticle = {};
+  rows.forEach(r => perArticle[r.article] = (perArticle[r.article]||0) + r.qty);
+  let html = "", last = "";
+  rows.forEach(r => {
+    if (r.article !== last) {
+      html += `<div class="pt-2 text-[11px] uppercase tracking-widest text-neutral-500 font-bold">${esc(r.article)} · ${perArticle[r.article]} pcs</div>`;
+      last = r.article;
+    }
+    html += `<div class="flex items-center justify-between rounded-lg bg-neutral-950 px-3 py-2">
+      <span class="text-sm"><b class="text-acc text-base">${r.qty}×</b> ${esc(r.article)} ${esc(r.color)}</span>
+      <span class="text-xs font-bold px-2 py-1 rounded-md bg-white text-black">Taille ${esc(r.size)}</span>
+    </div>`;
+  });
+  $("sum-list").innerHTML = html;
+}
+
+function renderFilters() {
+  const items = [{ id:"all", label:"Tous" }, ...STATUSES];
+  const list = orders.filter(o => o.type === curType());
+  $("filters").innerHTML = items.map(s => {
+    const c = s.id === "all" ? list.length : list.filter(o => o.status === s.id).length;
+    const act = statusFilter === s.id;
+    return `<button onclick="setFilter('${s.id}')" class="shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold border ${act ? "bg-white text-black border-white" : "bg-neutral-900 text-neutral-300 border-neutral-800"}">${s.label} · ${c}</button>`;
+  }).join("");
+}
+
+function waLink(num) {
+  let d = String(num||"").replace(/\D/g,"");
+  if (!d) return "";
+  if (d.length === 9) d = "221" + d;   // numéro sénégalais sans indicatif
+  return "https://wa.me/" + d;
+}
+
+function renderList() {
+  let list = orders.filter(o => o.type === curType());
+  if (statusFilter !== "all") list = list.filter(o => o.status === statusFilter);
+  if (search) list = list.filter(o => (o.name||"").toLowerCase().includes(search));
+  list.sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+
+  if (!list.length) {
+    $("list").innerHTML = `<div class="text-center text-neutral-500 py-12 text-sm">Aucune ${tab==="stock" ? "commande" : "précommande"} ici.<br>Appuie sur « Ajouter » pour en créer une.</div>`;
+    return;
+  }
+
+  $("list").innerHTML = list.map(o => {
+    const st = byId(STATUSES, o.status), pay = byId(PAYS, o.payment);
+    const idx = STATUSES.indexOf(st), next = STATUSES[(idx+1) % STATUSES.length];
+    const wa = waLink(o.whatsapp);
+    return `
+    <article class="rounded-2xl bg-neutral-900 border border-neutral-800 border-l-4 border-l-acc p-4 ${o.status==="livre" ? "opacity-60" : ""}">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="font-bold truncate text-white">${esc(o.name)}</div>
+          ${wa ? `<a href="${wa}" target="_blank" rel="noopener" class="text-xs text-emerald-400">💬 ${esc(o.whatsapp)}</a>` : ""}
+        </div>
+        <div class="text-right shrink-0">
+          <div class="font-black text-white">${fcfa(o.price)}</div>
+          <span class="inline-block mt-1 text-[11px] px-2 py-0.5 rounded-full border ${pay.cls}">${pay.label}</span>
+        </div>
+      </div>
+
+      <div class="mt-3 flex flex-wrap gap-2 text-sm">
+        <span class="px-2.5 py-1 rounded-lg bg-neutral-950"><b>${Number(o.qty)||0}×</b> ${esc(o.article)}</span>
+        <span class="px-2.5 py-1 rounded-lg bg-neutral-950">${esc(o.color)}</span>
+        <span class="px-2.5 py-1 rounded-lg bg-neutral-950">Taille <b>${esc(o.size)}</b></span>
+      </div>
+
+      <div class="mt-3 flex items-center gap-2">
+        <span class="text-[11px] px-2.5 py-1.5 rounded-full border ${st.cls}">${st.label}</span>
+        <button onclick="cycleStatus('${o.id}')" class="flex-1 py-2 rounded-lg bg-neutral-800 active:bg-neutral-700 text-xs font-semibold">→ ${next.label}</button>
+        <button onclick="openForm('${o.id}')" class="h-9 w-9 rounded-lg bg-neutral-800 active:bg-neutral-700" title="Modifier">✏️</button>
+        <button onclick="removeOrder('${o.id}')" class="h-9 w-9 rounded-lg bg-neutral-800 active:bg-red-900" title="Supprimer">🗑️</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+/* =====================================================================
+   ✏️ Actions
+   ===================================================================== */
+async function run(promise) {
+  try { await promise; } catch (e) { console.error(e); alert("Erreur d'enregistrement : " + (e.message || e)); }
+}
+
+function cycleStatus(id) {
+  const o = orders.find(x => x.id === id); if (!o) return;
+  const next = STATUSES[(STATUSES.findIndex(s => s.id === o.status) + 1) % STATUSES.length];
+  run(store.save({ ...o, status: next.id, updatedAt: Date.now() }));
+}
+
+function removeOrder(id) {
+  const o = orders.find(x => x.id === id); if (!o) return;
+  if (confirm(`Supprimer la ligne de ${o.name} (${o.qty}× ${o.article}) ?`)) run(store.remove(id));
+}
+
+/* ---------- Formulaire ---------- */
+function drawChoices() {
+  const t = $("f-type").value, p = $("f-pay").value;
+  const btn = (act, cls, onclick, label) =>
+    `<button type="button" onclick="${onclick}" class="py-3 rounded-xl text-sm font-semibold border ${act ? "bg-acc text-white border-acc" : "bg-neutral-900 text-neutral-300 border-neutral-800"}">${label}</button>`;
+  $("g-type").innerHTML = TYPES.map(x => btn(x.id===t, "", `pick('type','${x.id}')`, x.label)).join("");
+  $("g-pay").innerHTML  = PAYS.map(x => btn(x.id===p, "", `pick('pay','${x.id}')`, x.label)).join("");
+}
+function pick(field, v) { $("f-" + field).value = v; drawChoices(); }
+
+function openForm(id) {
+  const o = id ? orders.find(x => x.id === id) : null;
+  $("f-size").innerHTML = SIZES.map(s => `<option>${s}</option>`).join("");
+  $("form-title").textContent = o ? "Modifier la ligne" : "Nouvelle commande";
+  $("f-id").value      = o?.id || "";
+  $("f-type").value    = o?.type || curType();
+  $("f-pay").value     = o?.payment || "non_paye";
+  $("f-name").value    = o?.name || "";
+  $("f-wa").value      = o?.whatsapp || "";
+  $("f-article").value = o?.article || "";
+  $("f-size").value    = o?.size || "M";
+  $("f-color").value   = o?.color || "";
+  $("f-qty").value     = o?.qty || 1;
+  $("f-price").value   = o?.price ?? "";
+  drawChoices();
+  $("modal").classList.remove("hidden"); $("modal").classList.add("flex");
+  document.body.style.overflow = "hidden";
+  if (!o) setTimeout(() => $("f-name").focus(), 50);
+}
+function closeForm() {
+  $("modal").classList.add("hidden"); $("modal").classList.remove("flex");
+  document.body.style.overflow = "";
+}
+
+function saveForm(e) {
+  e.preventDefault();
+  const id = $("f-id").value;
+  const old = id ? orders.find(x => x.id === id) : null;
+  const o = {
+    id: id || newId(),
+    type: $("f-type").value,
+    name: $("f-name").value.trim(),
+    whatsapp: $("f-wa").value.trim(),
+    article: cap($("f-article").value),
+    size: $("f-size").value,
+    color: cap($("f-color").value),
+    qty: Math.max(1, parseInt($("f-qty").value, 10) || 1),
+    price: Math.max(0, parseInt($("f-price").value, 10) || 0),
+    payment: $("f-pay").value,
+    status: old?.status || "en_attente",
+    createdAt: old?.createdAt || Date.now(),
+    updatedAt: Date.now()
+  };
+  run(store.save(o));
+  // Bascule sur l'onglet correspondant au type enregistré
+  tab = o.type === "commande" ? "stock" : "pre";
+  closeForm();
+  renderAll();
+}
+
+/* =====================================================================
+   🚀 Démarrage
+   ===================================================================== */
+/* =====================================================================
+   📤 Exports : CSV (Excel) et fiche de production imprimable / PDF
+   ===================================================================== */
+function exportCSV() {
+  const list = orders.filter(o => o.type === curType()).sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
+  if (!list.length) { alert("Rien à exporter dans cet onglet."); return; }
+  const head = ["Client","WhatsApp","Article","Taille","Couleur","Quantité","Prix total (FCFA)","Paiement","Statut","Date"];
+  const q = v => {
+    let s = String(v ?? "");
+    if (/^[=@]|^[+-]\D/.test(s)) s = "'" + s;          // évite l'injection de formules dans Excel
+    return '"' + s.replace(/"/g, '""') + '"';
+  };
+  const rows = list.map(o => [
+    o.name, o.whatsapp, o.article, o.size, o.color, o.qty, o.price,
+    byId(PAYS, o.payment).label, byId(STATUSES, o.status).label,
+    new Date(o.createdAt || 0).toLocaleDateString("fr-FR")
+  ]);
+  const csv = "\ufeff" + [head, ...rows].map(r => r.map(q).join(";")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `senflow-${tab === "stock" ? "commandes" : "precommandes"}-${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function printProduction() {
+  if (!lastRows.length) { alert("Rien à produire pour le moment."); return; }
+  const titre = tab === "stock" ? "Commandes en stock" : "Précommandes";
+  const date = new Date().toLocaleDateString("fr-FR", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+  $("print-sheet").innerHTML = `
+    <h1>SÉNFLOW — Fiche de production</h1>
+    <p>${esc(titre)} · pièces non livrées · ${esc(date)}</p>
+    <table>
+      <thead><tr><th>Article</th><th>Couleur</th><th>Taille</th><th>Qté</th></tr></thead>
+      <tbody>${lastRows.map(r => `<tr><td>${esc(r.article)}</td><td>${esc(r.color)}</td><td>${esc(r.size)}</td><td class="q">${r.qty}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td colspan="3">Total à produire</td><td class="q">${lastTotal}</td></tr></tfoot>
+    </table>`;
+  window.print();   // sur téléphone : choisir « Enregistrer en PDF » / « Imprimer → PDF »
+}
+
+drawDots();
+if (sessionStorage.getItem("senflow_ok") === "1") unlock();
+</script>
+</body>
+</html>
