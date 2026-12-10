@@ -192,12 +192,7 @@ const APP_PIN = "0105";
    3. Paramètres du projet (⚙️) → "Vos applications" → icône Web </> → copie l'objet firebaseConfig
    4. Remplace les valeurs "COLLE_..." ci-dessous.
    Tant que ce n'est pas rempli, l'app fonctionne en mode local (localStorage, sur cet appareil uniquement). */
-const firebaseConfig = {// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
+  
 const firebaseConfig = {
   apiKey: "AIzaSyBaRak0Iy8KSeIQO31DVUpyTmndfoDDlWM",
   authDomain: "senflow-commandes.firebaseapp.com",
@@ -205,10 +200,6 @@ const firebaseConfig = {
   storageBucket: "senflow-commandes.firebasestorage.app",
   messagingSenderId: "99252977771",
   appId: "1:99252977771:web:24c647a57fb1517cf3f12e"
-};
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
 };
 const FIRESTORE_COLLECTION = "senflow_orders";
 
