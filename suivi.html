@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="robots" content="noindex">
+  <title>Suivi de commande · SÉNFLOW</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { sen: { red: '#E10600', dark: '#8f0400', ink: '#0a0a0a', card: '#141414', line: '#2a2a2a' } },
+          fontFamily: { display: ['Anton', 'Impact', 'sans-serif'], sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0a0a0a;
+      background-image:
+        radial-gradient(circle at 50% -10%, rgba(225, 6, 0, .28), transparent 55%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.05' stroke-width='1'%3E%3Cpath d='M0 0L120 120M120 0L0 120M60 0V120M0 60H120'/%3E%3Ccircle cx='60' cy='60' r='20'/%3E%3Ccircle cx='60' cy='60' r='40'/%3E%3C/g%3E%3C/svg%3E");
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glitch { text-shadow: 2px 0 #E10600, -2px 0 rgba(255,255,255,.18); }
+    .fade-in { animation: fade .35s ease both; }
+    @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .pulse-dot { animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(225,6,0,.6); } 50% { box-shadow: 0 0 0 10px rgba(225,6,0,0); } }
+    input::placeholder { color: #6b6b6b; }
+  </style>
+</head>
+
+<body class="font-sans text-white min-h-screen antialiased">
+
+  <!-- ========================= EN-TÊTE ========================= -->
+  <header class="px-5 pt-8 pb-4 text-center max-w-xl mx-auto">
+    <p class="text-xs tracking-[.35em] text-white/50 uppercase">Streetwear · Sénégal</p>
+    <h1 class="font-display text-5xl sm:text-6xl tracking-wide mt-1 glitch">SÉN<span class="text-sen-red">FLOW</span></h1>
+    <p class="mt-3 text-white/70 text-sm sm:text-base">Suis ta commande en temps réel</p>
+    <span id="demoBadge" class="hidden mt-3 inline-block text-[11px] font-semibold uppercase tracking-wider bg-white text-black rounded-full px-3 py-1">Mode démo · données d'exemple</span>
+  </header>
+
+  <main class="px-4 pb-16 max-w-xl mx-auto">
+
+    <!-- ========================= RECHERCHE ========================= -->
+    <section aria-label="Recherche" class="mt-2">
+      <label for="search" class="block text-sm font-semibold mb-2">Retrouve ta commande</label>
+      <div class="relative">
+        <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="search" type="search" inputmode="search" autocomplete="off" autocapitalize="none" spellcheck="false"
+               placeholder="Ton nom (ou ta référence)…"
+               class="w-full bg-sen-card border border-sen-line focus:border-sen-red focus:ring-2 focus:ring-sen-red/40 outline-none rounded-2xl pl-12 pr-4 py-4 text-base">
+      </div>
+      <p id="hint" class="text-xs text-white/50 mt-2">Tape au moins 2 lettres de ton nom pour voir ton dossier.</p>
+    </section>
+
+    <!-- Liste de résultats -->
+    <section id="results" class="mt-4 space-y-2" aria-live="polite"></section>
+
+    <!-- Détail d'un dossier -->
+    <section id="detail" class="mt-6" aria-live="polite"></section>
+
+    <!-- ========================= MESSAGE ÉQUIPE ========================= -->
+    <section class="mt-8 rounded-2xl border border-sen-line bg-sen-card/70 p-4 text-sm text-white/70 leading-relaxed">
+      <p>
+        ℹ️ Les mises à jour sont faites <strong class="text-white">uniquement par l'équipe SÉNFLOW</strong>.
+        Cette page est en <strong class="text-white">lecture seule</strong> : tu peux suivre ton dossier, mais rien n'est modifiable ici.
+      </p>
+      <a id="waGeneral" target="_blank" rel="noopener"
+         class="mt-4 flex items-center justify-center gap-2 w-full rounded-xl bg-[#25D366] hover:brightness-110 active:scale-[.98] transition text-black font-bold py-3">
+        <span class="text-lg">💬</span>
+        Une question ? Écris-nous sur WhatsApp
+      </a>
+    </section>
+
+    <footer class="mt-10 text-center text-xs text-white/30">© SÉNFLOW · Suivi de colis</footer>
+  </main>
+
+
+  <!-- =====================================================================
+       1) CONFIGURATION — À REMPLIR UNE SEULE FOIS
+       Colle ici les clés de ton projet Firebase « senflow-commandes »
+       (Console Firebase > Paramètres du projet > Tes applications > Config).
+       Ne remets PAS de ligne "import" : ce fichier utilise le SDK « compat »
+       chargé par balises <script> classiques.
+       ===================================================================== -->
+  <script>
+    // ⬇️ COLLE TES CLÉS FIREBASE ICI (remplace les valeurs "COLLE_...") ⬇️
+    const firebaseConfig = {
+      apiKey: "COLLE_TA_CLE_API_ICI",
+      authDomain: "senflow-commandes.firebaseapp.com",
+      projectId: "senflow-commandes",
+      storageBucket: "senflow-commandes.appspot.com",
+      messagingSenderId: "COLLE_ICI",
+      appId: "COLLE_ICI"
+    };
+    // ⬆️ FIN DE LA CONFIG FIREBASE ⬆️
+
+    // Collection utilisée aussi par commandes.html
+    const COLLECTION_NAME = "senflow_orders";
+
+    // Numéro WhatsApp de la marque, format international sans « + » ni espaces (ex : 221771234567)
+    const WHATSAPP_NUMBER = "221000000000";
+  </script>
+
+  <!-- SDK Firebase (version « compat » : fonctionne en <script> classique) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <!-- =====================================================================
+       2) LOGIQUE DE LA PAGE (lecture seule : aucune écriture Firestore)
+       ===================================================================== -->
+  <script>
+  (function () {
+    'use strict';
+
+    /* ---------- Données de démonstration ---------- */
+    const DEMO_ORDERS = [
+      { id: 'demo-aminata', nom: 'Aminata Diop', type: 'precommande', statut: 'en_attente',
+        produit: 'Hoodie SÉNFLOW', quantite: 1, taille: 'M', couleur: 'Noir', prix: 25000 },
+      { id: 'demo-moussa', nom: 'Moussa Ndiaye', type: 'commande', statut: 'en_production',
+        produit: 'T-shirt Spider Flow', quantite: 2, taille: 'L', couleur: 'Rouge', prix: 24000 },
+      { id: 'demo-fatou', nom: 'Fatou Sow', type: 'commande', statut: 'pret',
+        produit: 'Bonnet SÉNFLOW', quantite: 1, taille: 'Unique', couleur: 'Noir', prix: 7000 },
+      { id: 'demo-cheikh', nom: 'Cheikh Fall', type: 'precommande', statut: 'livre',
+        produit: 'Jean Streetwear', quantite: 1, taille: '40', couleur: 'Noir', prix: 30000 }
+    ];
+
+    /* ---------- Étapes de la frise ---------- */
+    function stepsFor(isPre) {
+      return [
+        { icon: '🕓', label: isPre ? 'Précommande' : 'En attente', sub: isPre ? 'Précommande enregistrée' : 'Commande enregistrée',
+          msg: 'Ton dossier est bien enregistré par l\'équipe SÉNFLOW. On s\'occupe de la suite.' },
+        { icon: '🎥', label: 'En production', sub: 'En production 📹🎥',
+          msg: 'Ta pièce est en cours de fabrication. On y met le flow !' },
+        { icon: '📦', label: 'Prêt / Livraison', sub: 'Prêt / en livraison',
+          msg: 'Ta commande est prête. L\'équipe te contacte pour la livraison ou la remise.' },
+        { icon: '🇸🇳', label: 'Livré', sub: 'Livré 🇸🇳',
+          msg: 'Commande livrée. Merci de porter SÉNFLOW, wear the flow !' }
+      ];
+    }
+
+    /* ---------- Utilitaires ---------- */
+    const $ = (id) => document.getElementById(id);
+
+    function esc(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function norm(v) {
+      return String(v == null ? '' : v)
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().trim();
+    }
+
+    function pick(o, keys) {
+      for (const k of keys) {
+        if (o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k];
+      }
+      return '';
+    }
+
+    function fmtPrice(n) {
+      const num = Number(String(n).replace(/[^\d.-]/g, ''));
+      if (!isFinite(num) || n === '' ) return '';
+      return new Intl.NumberFormat('fr-FR').format(num).replace(/\u202f|\u00a0/g, ' ') + ' FCFA';
+    }
+
+    function toDate(v) {
+      if (!v) return null;
+      if (typeof v.toDate === 'function') return v.toDate();
+      if (typeof v === 'object' && typeof v.seconds === 'number') return new Date(v.seconds * 1000);
+      const d = new Date(v);
+      return isNaN(d) ? null : d;
+    }
+
+    function fmtDate(d) {
+      if (!d) return '';
+      return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    /* Normalise un document Firestore (noms de champs tolérants) */
+    function normalize(raw, id) {
+      const o = raw || {};
+      const typeRaw = norm(pick(o, ['type', 'kind', 'categorie']));
+      const isPre = typeRaw.indexOf('pre') === 0 || typeRaw.indexOf('precommande') !== -1;
+      const items = Array.isArray(o.items) ? o.items : (Array.isArray(o.articles) ? o.articles : null);
+
+      return {
+        id: id,
+        ref: String(pick(o, ['ref', 'reference', 'numero', 'code']) || id).slice(0, 8).toUpperCase(),
+        name: String(pick(o, ['nom', 'name', 'client', 'clientName', 'nom_client', 'customerName']) || 'Client'),
+        isPre: isPre,
+        status: norm(pick(o, ['statut', 'status', 'etat'])),
+        statusRaw: String(pick(o, ['statut', 'status', 'etat']) || ''),
+        items: items ? items.map(function (it) { return {
+          produit: pick(it, ['produit', 'product', 'article', 'nom', 'name']),
+          quantite: pick(it, ['quantite', 'quantity', 'qty', 'qte']),
+          taille: pick(it, ['taille', 'size']),
+          couleur: pick(it, ['couleur', 'color', 'colour'])
+        }; }) : [{
+          produit: pick(o, ['produit', 'product', 'article', 'item']),
+          quantite: pick(o, ['quantite', 'quantity', 'qty', 'qte']),
+          taille: pick(o, ['taille', 'size']),
+          couleur: pick(o, ['couleur', 'color', 'colour'])
+        }],
+        total: pick(o, ['prixTotal', 'prix_total', 'total', 'prix', 'price', 'montant']),
+        updated: toDate(o.updatedAt || o.updated_at || o.miseAJour || o.createdAt || o.created_at || o.date)
+      };
+    }
+
+    /* Statut → index d'étape (0..3), ou -1 si annulé */
+    function stepIndex(status) {
+      const s = status.replace(/[\s\-]+/g, '_');
+      if (/annul|cancel|refus/.test(s)) return -1;
+      if (/livre|deliver|termine|recu|complete/.test(s) && !/en_livraison|a_livrer/.test(s)) return 3;
+      if (/pret|prete|ready|livraison|expedi|shipping|en_route|en_cours_de_livraison/.test(s)) return 2;
+      if (/production|fabric|cours|progress|couture|impression/.test(s)) return 1;
+      return 0;
+    }
+
+    /* ---------- État ---------- */
+    let ORDERS = [];
+    let selectedId = null;
+    let demoMode = false;
+
+    /* ---------- Rendu : liste filtrée ---------- */
+    function renderResults() {
+      const q = norm($('search').value);
+      const box = $('results');
+
+      if (q.length < 2) {
+        box.innerHTML = '';
+        $('hint').textContent = 'Tape au moins 2 lettres de ton nom pour voir ton dossier.';
+        if (!selectedId) $('detail').innerHTML = '';
+        return;
+      }
+
+      const matches = ORDERS.filter(function (o) {
+        return norm(o.name).indexOf(q) !== -1 || norm(o.ref) === q || norm(o.id) === q;
+      }).slice(0, 8);
+
+      if (!matches.length) {
+        selectedId = null;
+        $('detail').innerHTML = '';
+        $('hint').textContent = '';
+        box.innerHTML =
+          '<div class="fade-in rounded-2xl border border-sen-line bg-sen-card p-5 text-center">' +
+            '<p class="font-semibold">Aucun dossier trouvé pour « ' + esc($('search').value.trim()) + ' »</p>' +
+            '<p class="text-sm text-white/60 mt-1">Vérifie l\'orthographe, ou essaie avec ton prénom seul. Ta commande vient d\'être passée ? Elle peut mettre un peu de temps à apparaître.</p>' +
+          '</div>';
+        return;
+      }
+
+      $('hint').textContent = matches.length === 1 ? '1 dossier trouvé' : matches.length + ' dossiers trouvés — touche le tien :';
+
+      box.innerHTML = matches.map(function (o) {
+        const idx = stepIndex(o.status);
+        const st = idx === -1 ? 'Annulé' : stepsFor(o.isPre)[idx].label;
+        const active = o.id === selectedId;
+        return '<button type="button" data-id="' + esc(o.id) + '" class="result w-full text-left flex items-center justify-between gap-3 rounded-2xl border ' +
+               (active ? 'border-sen-red bg-sen-red/10' : 'border-sen-line bg-sen-card hover:border-white/30') +
+               ' px-4 py-3 transition active:scale-[.99]">' +
+                 '<span class="min-w-0">' +
+                   '<span class="block font-semibold truncate">' + esc(o.name) + '</span>' +
+                   '<span class="block text-xs text-white/50">' + (o.isPre ? 'Précommande' : 'Commande') + ' · Réf. ' + esc(o.ref) + '</span>' +
+                 '</span>' +
+                 '<span class="shrink-0 text-xs font-semibold rounded-full px-3 py-1 ' + (idx === 3 ? 'bg-white text-black' : idx === -1 ? 'bg-white/10 text-white/60' : 'bg-sen-red text-white') + '">' + esc(st) + '</span>' +
+               '</button>';
+      }).join('');
+
+      // Un seul résultat : on ouvre directement le dossier
+      if (matches.length === 1 && selectedId !== matches[0].id) {
+        selectedId = matches[0].id;
+        renderResultsHighlight();
+        renderDetail();
+      } else if (selectedId && !matches.some(function (m) { return m.id === selectedId; })) {
+        selectedId = null;
+        $('detail').innerHTML = '';
+      }
+    }
+
+    function renderResultsHighlight() {
+      document.querySelectorAll('#results .result').forEach(function (b) {
+        const on = b.getAttribute('data-id') === selectedId;
+        b.classList.toggle('border-sen-red', on);
+        b.classList.toggle('bg-sen-red/10', on);
+        b.classList.toggle('border-sen-line', !on);
+        b.classList.toggle('bg-sen-card', !on);
+      });
+    }
+
+    /* ---------- Rendu : détail du dossier ---------- */
+    function renderDetail() {
+      const box = $('detail');
+      const o = ORDERS.find(function (x) { return x.id === selectedId; });
+      if (!o) { box.innerHTML = ''; return; }
+
+      const steps = stepsFor(o.isPre);
+      const idx = stepIndex(o.status);
+      const cancelled = idx === -1;
+      const cur = cancelled ? 0 : idx;
+      const pct = (cur / 3) * 100;
+
+      // Frise d'étapes
+      const timeline =
+        '<div class="relative mt-6 mb-2">' +
+          '<div class="absolute top-5 left-[12.5%] right-[12.5%] h-1 rounded bg-white/10"></div>' +
+          '<div class="absolute top-5 left-[12.5%] h-1 rounded bg-sen-red transition-all duration-700" style="width:' + (cancelled ? 0 : pct * 0.75) + '%"></div>' +
+          '<ol class="relative grid grid-cols-4">' +
+            steps.map(function (s, i) {
+              const done = !cancelled && i < cur;
+              const now = !cancelled && i === cur;
+              const circle = now
+                ? 'bg-sen-red border-sen-red text-white pulse-dot scale-110'
+                : done ? 'bg-sen-red border-sen-red text-white' : 'bg-sen-ink border-sen-line text-white/40';
+              return '<li class="flex flex-col items-center text-center px-0.5">' +
+                       '<span class="w-11 h-11 rounded-full border-2 flex items-center justify-center text-lg transition ' + circle + '">' + (done ? '✓' : s.icon) + '</span>' +
+                       '<span class="mt-2 text-[11px] leading-tight font-semibold ' + (now ? 'text-white' : done ? 'text-white/80' : 'text-white/40') + '">' + esc(s.label) + '</span>' +
+                     '</li>';
+            }).join('') +
+          '</ol>' +
+        '</div>';
+
+      // Lignes d'articles
+      const lines = o.items.filter(function (it) {
+        return it.produit || it.quantite || it.taille || it.couleur;
+      }).map(function (it) {
+        const chips = [];
+        if (it.quantite) chips.push('Quantité : <b>' + esc(it.quantite) + '</b>');
+        if (it.taille) chips.push('Taille : <b>' + esc(it.taille) + '</b>');
+        if (it.couleur) chips.push('Couleur : <b>' + esc(it.couleur) + '</b>');
+        return '<li class="rounded-xl bg-white/5 px-3 py-2.5">' +
+                 (it.produit ? '<div class="font-semibold">' + esc(it.produit) + '</div>' : '') +
+                 '<div class="text-sm text-white/70 flex flex-wrap gap-x-4 gap-y-1 mt-0.5">' +
+                   chips.map(function (c) { return '<span>' + c + '</span>'; }).join('') +
+                 '</div>' +
+               '</li>';
+      }).join('');
+
+      const price = fmtPrice(o.total);
+      const when = fmtDate(o.updated);
+
+      const waText = 'Bonjour SÉNFLOW 👋 Je souhaite des infos sur ma ' + (o.isPre ? 'précommande' : 'commande') +
+                     ' (Nom : ' + o.name + ', Réf. : ' + o.ref + ').';
+      const waLink = 'https://wa.me/' + encodeURIComponent(WHATSAPP_NUMBER) + '?text=' + encodeURIComponent(waText);
+
+      box.innerHTML =
+        '<article class="fade-in rounded-3xl border border-sen-line bg-sen-card overflow-hidden shadow-2xl shadow-black/50">' +
+          '<div class="h-1.5 bg-gradient-to-r from-sen-red via-white to-sen-red"></div>' +
+          '<div class="p-5">' +
+
+            '<div class="flex items-start justify-between gap-3">' +
+              '<div class="min-w-0">' +
+                '<p class="text-xs uppercase tracking-widest text-white/50">Dossier de</p>' +
+                '<h2 class="font-display text-3xl tracking-wide truncate">' + esc(o.name) + '</h2>' +
+              '</div>' +
+              '<div class="text-right shrink-0">' +
+                '<span class="inline-block text-xs font-bold rounded-full px-3 py-1 ' + (o.isPre ? 'bg-white text-black' : 'bg-sen-red text-white') + '">' + (o.isPre ? 'PRÉCOMMANDE' : 'COMMANDE') + '</span>' +
+                '<p class="text-[11px] text-white/40 mt-1">Réf. ' + esc(o.ref) + '</p>' +
+              '</div>' +
+            '</div>' +
+
+            // Statut mis en avant
+            (cancelled
+              ? '<div class="mt-5 rounded-2xl border border-white/20 bg-white/5 p-4"><p class="text-xs uppercase tracking-widest text-white/50">Statut actuel</p>' +
+                '<p class="font-display text-2xl mt-1">Dossier annulé</p>' +
+                '<p class="text-sm text-white/70 mt-1">Cette commande a été annulée. Contacte-nous si tu as une question.</p></div>'
+              : '<div class="mt-5 rounded-2xl bg-sen-red/15 border border-sen-red/50 p-4">' +
+                  '<p class="text-xs uppercase tracking-widest text-white/60">Statut actuel</p>' +
+                  '<p class="font-display text-2xl sm:text-3xl mt-1">' + esc(steps[cur].sub) + '</p>' +
+                  '<p class="text-sm text-white/80 mt-1">' + esc(steps[cur].msg) + '</p>' +
+                '</div>' +
+                timeline) +
+
+            // Détails
+            (lines ? '<h3 class="mt-6 mb-2 text-xs uppercase tracking-widest text-white/50">Détails</h3><ul class="space-y-2">' + lines + '</ul>' : '') +
+
+            (price
+              ? '<div class="mt-4 flex items-center justify-between rounded-xl border border-sen-line px-4 py-3">' +
+                  '<span class="text-sm text-white/60">Prix total</span>' +
+                  '<span class="font-display text-2xl text-white">' + esc(price) + '</span>' +
+                '</div>'
+              : '') +
+
+            (when ? '<p class="mt-3 text-xs text-white/40">Dernière mise à jour : ' + esc(when) + '</p>' : '') +
+
+            '<p class="mt-4 text-xs text-white/50 leading-relaxed">Les statuts sont mis à jour par l\'équipe SÉNFLOW. Cette page se met à jour automatiquement.</p>' +
+
+            '<a href="' + esc(waLink) + '" target="_blank" rel="noopener" ' +
+               'class="mt-4 flex items-center justify-center gap-2 w-full rounded-xl bg-[#25D366] hover:brightness-110 active:scale-[.98] transition text-black font-bold py-3">' +
+               '💬 Une question sur ce dossier ?' +
+            '</a>' +
+          '</div>' +
+        '</article>';
+    }
+
+    /* ---------- Événements ---------- */
+    $('search').addEventListener('input', function () {
+      selectedId = null;
+      $('detail').innerHTML = '';
+      renderResults();
+    });
+
+    $('search').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const first = document.querySelector('#results .result');
+      if (first) { selectedId = first.getAttribute('data-id'); renderResultsHighlight(); renderDetail(); this.blur(); }
+    });
+
+    $('results').addEventListener('click', function (e) {
+      const btn = e.target.closest('.result');
+      if (!btn) return;
+      selectedId = btn.getAttribute('data-id');
+      renderResultsHighlight();
+      renderDetail();
+      $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    // Lien WhatsApp générique
+    $('waGeneral').href = 'https://wa.me/' + encodeURIComponent(WHATSAPP_NUMBER) +
+      '?text=' + encodeURIComponent('Bonjour SÉNFLOW 👋 J\'ai une question sur ma commande.');
+
+    /* ---------- Données ---------- */
+    function useDemo() {
+      demoMode = true;
+      $('demoBadge').classList.remove('hidden');
+      ORDERS = DEMO_ORDERS.map(function (d) { return normalize(d, d.id); });
+      renderResults();
+      if (selectedId) renderDetail();
+    }
+
+    function startFirebase() {
+      const configured = firebaseConfig && firebaseConfig.apiKey && firebaseConfig.apiKey.indexOf('COLLE') === -1;
+      if (!configured || typeof firebase === 'undefined') { useDemo(); return; }
+
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // Lecture seule + temps réel
+        db.collection(COLLECTION_NAME).onSnapshot(function (snap) {
+          if (snap.empty) { useDemo(); return; }
+          demoMode = false;
+          $('demoBadge').classList.add('hidden');
+          ORDERS = snap.docs.map(function (d) { return normalize(d.data(), d.id); });
+          renderResults();
+          if (selectedId) renderDetail();
+        }, function (err) {
+          console.error('Firestore :', err);
+          useDemo();
+        });
+      } catch (err) {
+        console.error('Firebase :', err);
+        useDemo();
+      }
+    }
+
+    startFirebase();
+  })();
+  </script>
+</body>
+</html>
